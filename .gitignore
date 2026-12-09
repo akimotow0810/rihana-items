@@ -3,5 +3,8 @@ config/item_queue.json
 data/posted_history.json
 data/token_meta.json
 data/last_fetched_item.json
+data/last_morning_topic.json
+data/morning_draft.txt
+data/night_draft.txt
 __pycache__/
 *.pyc

@@ -41,6 +41,7 @@ from threads_client import (
 )
 
 LAST_FETCHED_PATH = DATA_DIR / "last_fetched_item.json"
+LAST_MORNING_TOPIC_PATH = DATA_DIR / "last_morning_topic.json"
 
 
 def _print_json(data: Any) -> None:
@@ -380,13 +381,13 @@ def cmd_pick_morning_topic(_args: argparse.Namespace) -> int:
     recent = set(history.get("recent_morning_topics", [])[-4:])
     pool = [t for t in all_topics if t not in recent] or all_topics
     chosen = random.choice(pool)
-    _print_json(
-        {
-            "post_type": "empathy",
-            "topic": chosen,
-            "persona": topics.get("persona", {}),
-        }
-    )
+    payload = {
+        "post_type": "empathy",
+        "topic": chosen,
+        "persona": topics.get("persona", {}),
+    }
+    save_json(LAST_MORNING_TOPIC_PATH, payload)
+    _print_json(payload)
     return 0
 
 
@@ -467,6 +468,11 @@ def cmd_post(args: argparse.Namespace) -> int:
         image_url=image_url or None,
     )
 
+    topic_value = args.topic or ""
+    if not topic_value and args.from_topic and LAST_MORNING_TOPIC_PATH.exists():
+        saved_topic = load_json(LAST_MORNING_TOPIC_PATH, {})
+        topic_value = str(saved_topic.get("topic") or "")
+
     # 履歴を保存
     history = load_history()
     if item_code and item_code not in history["posted_item_codes"]:
@@ -474,8 +480,8 @@ def cmd_post(args: argparse.Namespace) -> int:
     if category_id:
         history["recent_categories"].append(category_id)
         history["recent_categories"] = history["recent_categories"][-10:]
-    if args.topic:
-        history["recent_morning_topics"].append(args.topic)
+    if topic_value:
+        history["recent_morning_topics"].append(topic_value)
         history["recent_morning_topics"] = history["recent_morning_topics"][-10:]
 
     # リンク集用の短い紹介文（本文からURL行と冒頭PR接頭辞を除いた要約）
@@ -499,7 +505,7 @@ def cmd_post(args: argparse.Namespace) -> int:
             "affiliate_url": affiliate_url or None,
             "category_id": category_id or None,
             "category_label": category_label or None,
-            "topic": args.topic or None,
+            "topic": topic_value or None,
             "image_url": image_url or None,
             "summary": summary_text,
             "text_preview": validated_text[:100],
@@ -599,6 +605,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_post.add_argument("--category-id", help="カテゴリローテーション管理用ID")
     p_post.add_argument("--category-label", help="リンク集表示用のカテゴリ名")
     p_post.add_argument("--summary", help="リンク集カードに表示するひとこと説明")
+    p_post.add_argument(
+        "--from-topic",
+        action="store_true",
+        help="直前のpick-morning-topicで保存したテーマを自動で引き継ぐ",
+    )
     p_post.add_argument("--topic", help="朝の共感テーマ記録用")
     p_post.add_argument("--no-site-update", action="store_true", help="リンク集ページの自動更新をスキップ")
     p_post.add_argument("--no-git-push", action="store_true", help="GitHub Pagesへの自動pushをスキップ")
