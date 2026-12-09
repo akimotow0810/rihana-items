@@ -1,0 +1,6 @@
+.env
+data/posted_history.json
+data/token_meta.json
+data/last_fetched_item.json
+__pycache__/
+*.pyc

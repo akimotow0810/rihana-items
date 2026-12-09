@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>りはな｜3児ママ（6歳・3歳・0歳）｜楽天アイテムまとめ</title>
+  <meta name="description" content="ズボラでも回る家づくり🧸 6歳・3歳・0歳ママのプチプラ〜長く使える楽天アイテムまとめ" />
+  <style>
+    :root {
+      --bg: #fdfaf6;
+      --surface: #ffffff;
+      --accent: #d98c7a;
+      --accent-dark: #bf6d5a;
+      --soft: #f5ebe2;
+      --text: #3d342f;
+      --muted: #7a6d65;
+      --border: #ecdcd0;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    .wrap {
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 20px 16px 48px;
+    }
+    .pr-banner {
+      background: var(--soft);
+      color: var(--muted);
+      font-size: 12px;
+      text-align: center;
+      padding: 6px 10px;
+      border-radius: 999px;
+      margin-bottom: 16px;
+    }
+    .profile {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 20px 18px;
+      text-align: center;
+      box-shadow: 0 4px 16px rgba(105, 76, 57, 0.05);
+    }
+    .avatar {
+      width: 96px;
+      height: 96px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 3px solid var(--soft);
+      display: block;
+      margin: 0 auto 12px;
+    }
+    .avatar-fallback {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 38px;
+      background: var(--soft);
+    }
+    h1 {
+      font-size: 18px;
+      margin: 0 0 6px;
+    }
+    .tagline {
+      font-size: 13px;
+      color: var(--muted);
+      margin: 0 0 12px;
+    }
+    .threads-link {
+      display: inline-block;
+      font-size: 13px;
+      color: var(--accent-dark);
+      text-decoration: none;
+      background: var(--soft);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+    .controls {
+      margin: 18px 0 14px;
+    }
+    .search-input {
+      width: 100%;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      font-size: 14px;
+      background: var(--surface);
+      color: var(--text);
+      margin-bottom: 10px;
+    }
+    .tabs {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+    .tab {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 7px 13px;
+      border-radius: 999px;
+      font-size: 13px;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .tab.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+      font-weight: 600;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+    @media (min-width: 560px) {
+      .grid {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 3px 12px rgba(105, 76, 57, 0.04);
+    }
+    /* 楽天規約遵守のため画像をトリミング・文字乗せせず無加工のまま表示 */
+    .card-img-box {
+      background: #ffffff;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-bottom: 1px solid var(--soft);
+      padding: 10px;
+    }
+    .card-img-box img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+    .img-placeholder {
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .card-body {
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+    }
+    .badge {
+      display: inline-block;
+      align-self: flex-start;
+      font-size: 11px;
+      background: var(--soft);
+      color: var(--accent-dark);
+      padding: 3px 9px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+      font-weight: 600;
+    }
+    .item-title {
+      font-size: 14px;
+      font-weight: 700;
+      margin: 0 0 6px;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .meta {
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .price {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--accent-dark);
+      margin-right: 8px;
+    }
+    .summary {
+      font-size: 13px;
+      color: var(--text);
+      margin: 0 0 12px;
+      flex: 1;
+      white-space: pre-line;
+    }
+    .cta {
+      display: block;
+      text-align: center;
+      background: var(--accent);
+      color: #ffffff;
+      text-decoration: none;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .cta:hover {
+      background: var(--accent-dark);
+    }
+    .empty {
+      text-align: center;
+      color: var(--muted);
+      background: var(--surface);
+      border: 1px dashed var(--border);
+      border-radius: 16px;
+      padding: 32px 16px;
+      font-size: 14px;
+    }
+    footer {
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 28px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="pr-banner">PR｜当ページは楽天アフィリエイトの広告リンクを含みます</div>
+
+    <header class="profile">
+      <img class="avatar" src="./assets/profile_icon.jpg" alt="プロフィールイラスト" />
+      <h1>りはな｜3児ママ（6歳・3歳・0歳）</h1>
+      <p class="tagline">ズボラでも回る家づくり🧸 6歳・3歳・0歳ママのプチプラ〜長く使える楽天アイテムまとめ</p>
+      <a class="threads-link" href="https://www.threads.com/@rihana_3kids_life" target="_blank" rel="noopener noreferrer">Threads (@rihana_3kids_life) を見る</a>
+    </header>
+
+    <section class="controls">
+      <input id="searchInput" class="search-input" type="search" placeholder="キーワードで探す（例：離乳食、収納、お風呂）" />
+      <div class="tabs" id="tabs">
+        <button class="tab active" data-category="all" type="button">すべて</button><button class="tab" data-category="childcare" type="button">時短育児グッズ</button><button class="tab" data-category="storage" type="button">散らからない収納</button><button class="tab" data-category="cleaning" type="button">ズボラお掃除アイテム</button>
+      </div>
+    </section>
+
+    <main id="itemGrid" class="grid"></main>
+    <div id="emptyState" class="empty" style="display:none;">
+      該当するアイテムはまだありません。Threadsの投稿に合わせて随時追加されます。
+    </div>
+
+    <footer>
+      最終更新：2026/12/09 22:38 ／ 価格・在庫状況は楽天市場の最新情報をご確認ください。
+    </footer>
+  </div>
+
+  <script>
+    const ITEMS = [];
+    let currentCategory = "all";
+    let currentQuery = "";
+
+    const grid = document.getElementById("itemGrid");
+    const emptyState = document.getElementById("emptyState");
+    const searchInput = document.getElementById("searchInput");
+    const tabs = document.querySelectorAll(".tab");
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function formatPrice(price) {
+      return price > 0 ? "¥" + Number(price).toLocaleString("ja-JP") : "";
+    }
+
+    function render() {
+      const q = currentQuery.trim().toLowerCase();
+      const filtered = ITEMS.filter((item) => {
+        const matchCat = currentCategory === "all" || item.category_id === currentCategory;
+        const hay = (item.item_name + " " + item.summary + " " + item.category_label).toLowerCase();
+        const matchQ = !q || hay.includes(q);
+        return matchCat && matchQ;
+      });
+
+      if (filtered.length === 0) {
+        grid.innerHTML = "";
+        emptyState.style.display = "block";
+        return;
+      }
+      emptyState.style.display = "none";
+      grid.innerHTML = filtered.map((item) => {
+        const imgBlock = item.image_url
+          ? `<img src="${escapeHtml(item.image_url)}" alt="${escapeHtml(item.item_name)}" loading="lazy" />`
+          : `<div class="img-placeholder">楽天公式画像（本番投稿時に自動表示）</div>`;
+        const reviewBlock = item.review_average > 0
+          ? `★${Number(item.review_average).toFixed(2)} (${Number(item.review_count).toLocaleString("ja-JP")}件)`
+          : "";
+        return `
+          <article class="card">
+            <div class="card-img-box">${imgBlock}</div>
+            <div class="card-body">
+              <span class="badge">${escapeHtml(item.category_label)}</span>
+              <h2 class="item-title">${escapeHtml(item.item_name)}</h2>
+              <div class="meta">
+                <span class="price">${formatPrice(item.price)}</span>
+                <span>${reviewBlock}</span>
+              </div>
+              <p class="summary">${escapeHtml(item.summary)}</p>
+              <a class="cta" href="${escapeHtml(item.affiliate_url)}" target="_blank" rel="noopener noreferrer sponsored">楽天市場で見る（PR）</a>
+            </div>
+          </article>
+        `;
+      }).join("");
+    }
+
+    tabs.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        tabs.forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentCategory = btn.dataset.category;
+        render();
+      });
+    });
+
+    searchInput.addEventListener("input", (e) => {
+      currentQuery = e.target.value;
+      render();
+    });
+
+    render();
+  </script>
+</body>
+</html>
