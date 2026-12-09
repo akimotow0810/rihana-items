@@ -6,6 +6,8 @@ import argparse
 import json
 import random
 import sys
+import urllib.error
+import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -19,6 +21,7 @@ if hasattr(sys.stderr, "reconfigure"):
 from env_utils import (
     DATA_DIR,
     ENV_PATH,
+    QUEUE_PATH,
     TOPICS_PATH,
     load_env,
     load_history,
@@ -69,7 +72,6 @@ def cmd_doctor(_args: argparse.Namespace) -> int:
         "RAKUTEN_ACCESS_KEY",
         "RAKUTEN_AFFILIATE_ID",
         "RAKUTEN_REFERER_URL",
-        "THREADS_APP_SECRET",
         "THREADS_ACCESS_TOKEN",
     ]
     checks: dict[str, str] = {}
@@ -82,6 +84,12 @@ def cmd_doctor(_args: argparse.Namespace) -> int:
         else:
             checks[key] = "設定済み"
 
+    app_secret = env.get("THREADS_APP_SECRET", "")
+    checks["THREADS_APP_SECRET"] = (
+        "設定済み"
+        if app_secret and not app_secret.startswith("your-")
+        else "未設定（長期トークン取得済みなら不要）"
+    )
     user_id = env.get("THREADS_USER_ID", "")
     checks["THREADS_USER_ID"] = "設定済み" if user_id else "未設定（自動取得可能）"
 
@@ -90,7 +98,7 @@ def cmd_doctor(_args: argparse.Namespace) -> int:
         "config_checks": checks,
         "ready": len(missing) == 0,
     }
-    if not missing and env.get("THREADS_ACCESS_TOKEN"):
+    if env.get("THREADS_ACCESS_TOKEN") and not env["THREADS_ACCESS_TOKEN"].startswith("your-"):
         try:
             me = get_me(env["THREADS_ACCESS_TOKEN"])
             report["threads_account"] = me
@@ -159,8 +167,122 @@ def _choose_price_tier(
     return "hero" if random.random() < hero_prob else "petit"
 
 
+RAKUTEN_PORTAL_URL = "https://webservice.rakuten.co.jp/app/list"
+
+
+def check_rakuten_portal_status() -> dict[str, Any]:
+    """Rakuten Developersポータルが503エラーから復旧したかを確認する。"""
+    req = urllib.request.Request(
+        RAKUTEN_PORTAL_URL,
+        headers={
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+            "Accept-Language": "ja,en;q=0.9",
+        },
+        method="GET",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            body = resp.read(2048).decode("utf-8", errors="replace")
+            is_503 = resp.status == 503 or "503 Service Temporarily Unavailable" in body
+            return {
+                "url": RAKUTEN_PORTAL_URL,
+                "status_code": resp.status,
+                "recovered": not is_503,
+                "message": (
+                    "楽天ウェブサービス（Rakuten Developers）が復旧しています！Application IDとAccess Keyを取得してAPIモードへ切り替え可能です。"
+                    if not is_503
+                    else "楽天ウェブサービスはまだ503エラー継続中です。"
+                ),
+            }
+    except urllib.error.HTTPError as exc:
+        recovered = exc.code in (301, 302, 303, 307, 308, 401)
+        return {
+            "url": RAKUTEN_PORTAL_URL,
+            "status_code": exc.code,
+            "recovered": recovered,
+            "message": (
+                "楽天ウェブサービスが応答しています（ログイン画面へ遷移可能）。APIキー取得をお試しください。"
+                if recovered
+                else f"楽天ウェブサービスはまだ利用不可（HTTP {exc.code}）です。"
+            ),
+        }
+    except Exception as exc:
+        return {
+            "url": RAKUTEN_PORTAL_URL,
+            "status_code": None,
+            "recovered": False,
+            "message": f"接続確認に失敗しました: {exc}",
+        }
+
+
+def cmd_check_rakuten_portal(_args: argparse.Namespace) -> int:
+    """Rakuten Developersポータルの復旧状況を確認してJSON出力する。"""
+    status = check_rakuten_portal_status()
+    _print_json(status)
+    return 0 if status["recovered"] else 1
+
+
+def _has_rakuten_api_keys(env: dict[str, str]) -> bool:
+    app_id = env.get("RAKUTEN_APPLICATION_ID", "")
+    access_key = env.get("RAKUTEN_ACCESS_KEY", "")
+    return bool(
+        app_id
+        and access_key
+        and not app_id.startswith("your-")
+        and not access_key.startswith("your-")
+    )
+
+
+def _select_from_queue(
+    *,
+    history: dict[str, Any],
+    preferred_category_id: str | None,
+    preferred_tier: str,
+) -> tuple[dict[str, Any] | None, int]:
+    """config/item_queue.json から未投稿の商品を優先条件に沿って1件選ぶ。"""
+    queue_items = load_json(QUEUE_PATH, [])
+    if not isinstance(queue_items, list):
+        return None, 0
+
+    posted_codes = set(history.get("posted_item_codes", []))
+    recent_cats = history.get("recent_categories", [])
+    last_cat = recent_cats[-1] if recent_cats else None
+
+    unposted = [
+        item
+        for item in queue_items
+        if isinstance(item, dict)
+        and item.get("item_code")
+        and item.get("affiliate_url")
+        and item["item_code"] not in posted_codes
+    ]
+    if not unposted:
+        return None, 0
+
+    def _matches_cat(item: dict[str, Any]) -> bool:
+        if preferred_category_id:
+            return item.get("category_id") == preferred_category_id
+        return item.get("category_id") != last_cat
+
+    def _matches_tier(item: dict[str, Any]) -> bool:
+        return item.get("price_tier") == preferred_tier
+
+    pools = [
+        [i for i in unposted if _matches_cat(i) and _matches_tier(i)],
+        [i for i in unposted if _matches_cat(i)],
+        [i for i in unposted if _matches_tier(i)],
+        unposted,
+    ]
+    for pool in pools:
+        if pool:
+            chosen = dict(random.choice(pool))
+            chosen["source"] = "queue"
+            return chosen, len(unposted) - 1
+    return None, 0
+
+
 def cmd_fetch_item(args: argparse.Namespace) -> int:
-    """楽天市場から高評価・未投稿の商品候補を1件抽出してJSON出力・一時保存する。"""
+    """楽天APIまたは予約キュー(config/item_queue.json)から未投稿商品を1件抽出する。"""
     topics = load_json(TOPICS_PATH, {})
     categories = topics.get("categories", [])
     filters = topics.get("rakuten_filters", {})
@@ -191,13 +313,31 @@ def cmd_fetch_item(args: argparse.Namespace) -> int:
         sample["price_tier"] = tier
         sample["price_tier_label"] = tier_cfg.get("label", tier)
         sample["price"] = 9800 if tier == "hero" else 2480
+        sample["source"] = "dry_run"
         save_json(LAST_FETCHED_PATH, sample)
         _print_json(sample)
         return 0
 
     env = load_env()
-    posted_codes = set(history.get("posted_item_codes", []))
+    use_api = args.source == "api" or (args.source == "auto" and _has_rakuten_api_keys(env))
 
+    if not use_api:
+        selected, remaining = _select_from_queue(
+            history=history,
+            preferred_category_id=args.category,
+            preferred_tier=tier,
+        )
+        if not selected:
+            raise SystemExit(
+                "予約キュー（config/item_queue.json）に未投稿の商品が残っていません。商品を補充するか楽天APIキーを設定してください。"
+            )
+        selected["queue_remaining_after_post"] = remaining
+        selected["rakuten_portal_status"] = check_rakuten_portal_status()
+        save_json(LAST_FETCHED_PATH, selected)
+        _print_json(selected)
+        return 0
+
+    posted_codes = set(history.get("posted_item_codes", []))
     for kw in keywords[:5]:
         items = search_items(
             application_id=env.get("RAKUTEN_APPLICATION_ID", ""),
@@ -221,6 +361,7 @@ def cmd_fetch_item(args: argparse.Namespace) -> int:
             selected["price_tier"] = tier
             selected["price_tier_label"] = tier_cfg.get("label", tier)
             selected["search_keyword"] = kw
+            selected["source"] = "api"
             save_json(LAST_FETCHED_PATH, selected)
             _print_json(selected)
             return 0
@@ -405,16 +546,28 @@ def build_parser() -> argparse.ArgumentParser:
     p_refresh.add_argument("--force", action="store_true", help="経過日数に関わらず強制更新する")
     p_refresh.set_defaults(func=cmd_refresh_token)
 
-    p_fetch = sub.add_parser("fetch-item", help="楽天APIから未投稿の高評価商品を1件取得する")
+    p_fetch = sub.add_parser("fetch-item", help="楽天APIまたは予約キューから未投稿商品を1件取得する")
     p_fetch.add_argument("--category", help="カテゴリIDを指定 (childcare / storage / cleaning)")
     p_fetch.add_argument(
         "--tier",
         choices=("petit", "hero"),
         help="価格帯枠を手動指定（petit: 500〜3,500円 / hero: 4,000〜25,000円）",
     )
+    p_fetch.add_argument(
+        "--source",
+        choices=("auto", "api", "queue"),
+        default="auto",
+        help="取得元（auto: APIキーがあればAPI、なければ予約キュー）",
+    )
     p_fetch.add_argument("--keyword", help="任意の検索キーワードを指定")
     p_fetch.add_argument("--dry-run", action="store_true", help="APIを呼ばずにサンプルデータを返す")
     p_fetch.set_defaults(func=cmd_fetch_item)
+
+    p_portal = sub.add_parser(
+        "check-rakuten-portal",
+        help="Rakuten Developersポータルが503から復旧しているか確認する",
+    )
+    p_portal.set_defaults(func=cmd_check_rakuten_portal)
 
     p_morning = sub.add_parser("pick-morning-topic", help="朝の共感ポスト用テーマを1件取得する")
     p_morning.set_defaults(func=cmd_pick_morning_topic)

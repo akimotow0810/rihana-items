@@ -13,6 +13,7 @@ DATA_DIR = PROJECT_ROOT / "data"
 HISTORY_PATH = DATA_DIR / "posted_history.json"
 TOKEN_META_PATH = DATA_DIR / "token_meta.json"
 TOPICS_PATH = PROJECT_ROOT / "config" / "topics.json"
+QUEUE_PATH = PROJECT_ROOT / "config" / "item_queue.json"
 
 
 def load_env(env_path: Path = ENV_PATH) -> dict[str, str]:
