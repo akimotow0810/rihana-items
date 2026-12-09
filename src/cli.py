@@ -553,7 +553,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_refresh.set_defaults(func=cmd_refresh_token)
 
     p_fetch = sub.add_parser("fetch-item", help="楽天APIまたは予約キューから未投稿商品を1件取得する")
-    p_fetch.add_argument("--category", help="カテゴリIDを指定 (childcare / storage / cleaning)")
+    p_fetch.add_argument(
+        "--category",
+        help="カテゴリIDを指定 (childcare / storage / cleaning / daily)",
+    )
     p_fetch.add_argument(
         "--tier",
         choices=("petit", "hero"),
