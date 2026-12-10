@@ -191,12 +191,15 @@ def publish_post(
     access_token: str,
     text: str,
     image_url: str | None = None,
+    reply_to_id: str | None = None,
 ) -> dict[str, Any]:
-    """Threads APIの2段階プロセス（コンテナ作成→公開）で投稿を実行する。"""
+    """Threads APIの2段階プロセス（コンテナ作成→公開）で投稿（または返信）を実行する。"""
     form_data: dict[str, str] = {
         "text": text,
         "access_token": access_token,
     }
+    if reply_to_id:
+        form_data["reply_to_id"] = str(reply_to_id)
     if image_url:
         form_data["media_type"] = "IMAGE"
         form_data["image_url"] = image_url
@@ -228,5 +231,6 @@ def publish_post(
     return {
         "creation_id": creation_id,
         "post_id": published.get("id"),
+        "reply_to_id": reply_to_id,
         "raw": published,
     }

@@ -1,4 +1,5 @@
 .env
+HANDOFF_*.md
 config/item_queue.json
 data/posted_history.json
 data/token_meta.json

@@ -6,6 +6,7 @@ import argparse
 import json
 import random
 import sys
+import time
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
@@ -401,8 +402,37 @@ def cmd_build_site(args: argparse.Namespace) -> int:
     return 0
 
 
+def _build_reply_text(
+    *,
+    affiliate_url: str,
+    reply_text: str | None,
+    reply_text_file: str | None,
+    reply_link: bool,
+) -> str | None:
+    """返信コメント本文を生成・検証する。"""
+    if reply_text_file:
+        raw = Path(reply_text_file).read_text(encoding="utf-8")
+        return validate_post_text(raw, "affiliate")
+    if reply_text:
+        return validate_post_text(reply_text, "affiliate")
+    if not reply_link:
+        return None
+    if not affiliate_url:
+        raise ValueError("--reply-link 指定時は affiliate_url（または --from-fetched）が必要です。")
+
+    full_reply = (
+        f"PR｜ご紹介したアイテムはこちら👇\n{affiliate_url}\n\n"
+        "過去のまとめはプロフィール下のリンクから見られます🧸"
+    )
+    if len(full_reply) <= 500:
+        return validate_post_text(full_reply, "affiliate")
+
+    compact_reply = f"PR｜ご紹介したアイテムはこちら👇\n{affiliate_url}"
+    return validate_post_text(compact_reply, "affiliate")
+
+
 def cmd_post(args: argparse.Namespace) -> int:
-    """Threadsへ投稿し、履歴保存とリンク集ページの自動更新まで実行する。"""
+    """Threadsへ投稿し、必要に応じて返信コメント（リンク）とリンク集ページも自動更新する。"""
     if args.text_file:
         text = Path(args.text_file).read_text(encoding="utf-8")
     elif args.text:
@@ -427,6 +457,13 @@ def cmd_post(args: argparse.Namespace) -> int:
     review_average = float(fetched.get("review_average") or 0.0)
     review_count = int(fetched.get("review_count") or 0)
 
+    reply_body = _build_reply_text(
+        affiliate_url=affiliate_url,
+        reply_text=args.reply_text,
+        reply_text_file=args.reply_text_file,
+        reply_link=args.reply_link,
+    )
+
     if args.dry_run:
         _print_json(
             {
@@ -434,6 +471,8 @@ def cmd_post(args: argparse.Namespace) -> int:
                 "post_type": args.post_type,
                 "char_count": len(validated_text),
                 "text": validated_text,
+                "reply_text": reply_body,
+                "reply_char_count": len(reply_body) if reply_body else 0,
                 "image_url": image_url or None,
                 "item_code": item_code or None,
                 "item_name": item_name or None,
@@ -468,6 +507,24 @@ def cmd_post(args: argparse.Namespace) -> int:
         image_url=image_url or None,
     )
 
+    # 返信コメント（アフィリエイトリンク）をツリー投稿
+    reply_published = None
+    reply_error = None
+    if reply_body and published.get("post_id"):
+        time.sleep(3)
+        try:
+            reply_published = publish_post(
+                user_id=user_id,
+                access_token=token,
+                text=reply_body,
+                image_url=None,
+                reply_to_id=str(published["post_id"]),
+            )
+        except Exception as exc:
+            reply_error = (
+                f"返信コメントの投稿に失敗しました（Metaアプリで threads_manage_replies 権限の追加とトークン再発行が必要です）: {exc}"
+            )
+
     topic_value = args.topic or ""
     if not topic_value and args.from_topic and LAST_MORNING_TOPIC_PATH.exists():
         saved_topic = load_json(LAST_MORNING_TOPIC_PATH, {})
@@ -484,11 +541,14 @@ def cmd_post(args: argparse.Namespace) -> int:
         history["recent_morning_topics"].append(topic_value)
         history["recent_morning_topics"] = history["recent_morning_topics"][-10:]
 
-    # リンク集用の短い紹介文（本文からURL行と冒頭PR接頭辞を除いた要約）
+    # リンク集用の短い紹介文（本文からURL行とリプ案内行を除いた要約）
     summary_lines = [
         line.strip()
         for line in validated_text.splitlines()
-        if line.strip() and not line.strip().startswith("http")
+        if line.strip()
+        and not line.strip().startswith("http")
+        and "返信欄" not in line
+        and "リプ欄" not in line
     ]
     summary_text = args.summary or "\n".join(summary_lines[:3])[:160]
 
@@ -497,6 +557,7 @@ def cmd_post(args: argparse.Namespace) -> int:
             "posted_at": datetime.now(timezone.utc).isoformat(),
             "post_type": args.post_type,
             "post_id": published.get("post_id"),
+            "reply_post_id": reply_published.get("post_id") if reply_published else None,
             "item_code": item_code or None,
             "item_name": item_name or None,
             "price": price or 0,
@@ -527,13 +588,15 @@ def cmd_post(args: argparse.Namespace) -> int:
         {
             "status": "published",
             "post_id": published.get("post_id"),
+            "reply_post_id": reply_published.get("post_id") if reply_published else None,
+            "reply_error": reply_error,
             "token_refreshed": bool(refresh_result.get("refreshed")),
             "char_count": len(validated_text),
             "site_update": site_update,
             "git_publish": git_result,
         }
     )
-    return 0
+    return 1 if reply_error else 0
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -608,6 +671,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_post.add_argument("--category-id", help="カテゴリローテーション管理用ID")
     p_post.add_argument("--category-label", help="リンク集表示用のカテゴリ名")
     p_post.add_argument("--summary", help="リンク集カードに表示するひとこと説明")
+    p_post.add_argument(
+        "--reply-link",
+        action="store_true",
+        help="メイン投稿の直後に、自分の投稿への返信コメントとしてアフィリエイトリンクを自動投稿する",
+    )
+    p_post.add_argument("--reply-text", help="返信コメントの本文を直接指定する")
+    p_post.add_argument("--reply-text-file", help="返信コメント本文を格納したUTF-8ファイルパス")
     p_post.add_argument(
         "--from-topic",
         action="store_true",
